@@ -40,7 +40,7 @@ function openSim(d) {
   console.log('[初期表示と文言]');
   {
     const dom = load(); const d = dom.window.document;
-    ok('版表記 v6.3.0', d.querySelector('.brand').textContent.includes('v6.3.0') && d.title.includes('v6.3.0'));
+    ok('版表記 v6.3.1', d.querySelector('.brand').textContent.includes('v6.3.1') && d.title.includes('v6.3.1'));
     ok('初期の純資産 ¥12,900,000', d.getElementById('netWorth').textContent.includes('12,900,000'));
     const footer = d.querySelector('.footer-note').textContent;
     ok('免責（投資助言ではない／教育・動機づけ／保証しない）', footer.includes('投資助言ではなく') && footer.includes('教育・動機づけ') && footer.includes('保証しません'));
@@ -177,19 +177,31 @@ function openSim(d) {
     ok('再読込後も暴落の山札と直近リターンが保持される', stored.sim.deck[5] === -0.25 && stored.sim.lastReturn === -0.2);
   }
 
-  console.log('[v6.3.0 更新チェック]');
+  console.log('[シム出来事カード]');
+  {
+    // SIM_CARDS は IIFE 内の定数のため、HTML ソースからデータ部分だけを取り出して検証する
+    const m = html.match(/const SIM_CARDS=(\[[\s\S]*?\n\]);/);
+    const deck = m ? eval(m[1]) : [];
+    ok('出来事カードは40枚', deck.length === 40);
+    ok('カードのタイトルは全て一意', deck.length > 0 && new Set(deck.map((c) => c.title)).size === deck.length);
+    ok('全カードに必須項目と選択肢2件（ラベル・ノートつき）', deck.every((c) => c.icon && c.title && c.text && Array.isArray(c.choices) && c.choices.length === 2 && c.choices.every((e) => e.label && typeof e.note === 'string' && e.note.length > 0)));
+    const inRange = (v, lo, hi) => v === undefined || (typeof v === 'number' && v >= lo && v <= hi);
+    ok('効果値が既存カードの範囲内', deck.every((c) => inRange(c.grant, 0, 300000) && c.choices.every((e) => inRange(e.cash, -600000, 300000) && inRange(e.happy, -10, 10) && inRange(e.know, -10, 10) && inRange(e.living, -20000, 20000) && inRange(e.salary, -30000, 30000))));
+  }
+
+  console.log('[v6.3.1 更新チェック]');
   {
     // 取得先URLとキャッシュ無効化の指定
     let seenUrl = '', seenOpts = null;
-    const spy = (u, o) => { seenUrl = u; seenOpts = o; return versionRes('6.3.0')(u, o); };
+    const spy = (u, o) => { seenUrl = u; seenOpts = o; return versionRes('6.3.1')(u, o); };
     loadWithFetch(spy); await sleep(120);
     ok('version.json を no-store で取得する', seenUrl === 'https://poohredtem.github.io/asset-island/version.json' && seenOpts && seenOpts.cache === 'no-store');
   }
   {
-    const dom = loadWithFetch(versionRes('6.3.1')); const d = dom.window.document, $ = (id) => d.getElementById(id);
+    const dom = loadWithFetch(versionRes('6.3.2')); const d = dom.window.document, $ = (id) => d.getElementById(id);
     await sleep(120);
     ok('新しいパッチ版 → バナーが出る', $('updateBanner').classList.contains('show'));
-    ok('バナーに版番号とバックアップの注意がある', $('updateBannerText').textContent.includes('v6.3.1') && $('updateBannerText').textContent.includes('データ保存'));
+    ok('バナーに版番号とバックアップの注意がある', $('updateBannerText').textContent.includes('v6.3.2') && $('updateBannerText').textContent.includes('データ保存'));
     const a = $('updateBannerLink');
     ok('バナーのリンク先は販売記事（別タブ・noopener）', a.getAttribute('href') === 'https://note.com/prime_rabbit105/n/nb863350abfa0' && a.getAttribute('target') === '_blank' && (a.getAttribute('rel') || '').includes('noopener'));
     $('updateBannerClose').click();
@@ -208,14 +220,14 @@ function openSim(d) {
     ok('新しいメジャー版 → バナーが出る', d.getElementById('updateBanner').classList.contains('show'));
   }
   {
-    const dom = loadWithFetch(versionRes('6.3.0')); const d = dom.window.document, $ = (id) => d.getElementById(id);
+    const dom = loadWithFetch(versionRes('6.3.1')); const d = dom.window.document, $ = (id) => d.getElementById(id);
     await sleep(120);
     ok('同じ版 → バナーは出ない', !$('updateBanner').classList.contains('show'));
     $('updateCheckBtn').click(); await sleep(120);
-    ok('手動チェック（最新）→ トーストで知らせる', $('toast').textContent.includes('最新版です（v6.3.0）') && !$('updateBanner').classList.contains('show'));
+    ok('手動チェック（最新）→ トーストで知らせる', $('toast').textContent.includes('最新版です（v6.3.1）') && !$('updateBanner').classList.contains('show'));
   }
   {
-    const dom = loadWithFetch(versionRes('6.2.5')); const d = dom.window.document;
+    const dom = loadWithFetch(versionRes('6.3.0')); const d = dom.window.document;
     await sleep(120);
     ok('古い版 → バナーは出ない', !d.getElementById('updateBanner').classList.contains('show'));
   }
