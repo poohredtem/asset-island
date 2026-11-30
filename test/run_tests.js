@@ -22,6 +22,14 @@ function simSeed(mutate) {
   mutate(sm);
   return { cash: 1500000, funds: 9000000, stocks: 2500000, target: 45000000, monthlySaving: 120000, expectedReturn: 5, materials: 3, coins: 0, buildings: [], completed: [], visits: 3, lastVisit: '2026-11-07', lastAction: '2026-11-07', welcomed: true, sim: sm, voyageLog: [] };
 }
+function loadWithFetch(fetchImpl, seed) {
+  return new JSDOM(html, {
+    url: 'https://poohredtem.github.io/asset-island/',
+    runScripts: 'dangerously', pretendToBeVisual: true,
+    beforeParse: (w) => { if (seed) w.localStorage.setItem('assetIslandSave_v3', JSON.stringify(seed)); if (fetchImpl) w.fetch = fetchImpl; },
+  });
+}
+const versionRes = (v) => () => Promise.resolve({ ok: true, json: () => Promise.resolve({ version: v, url: 'https://note.com/prime_rabbit105/n/nb863350abfa0' }) });
 function openSim(d) {
   const tab = [...d.querySelectorAll('button')].find((b) => /人生シミュレーション/.test(b.textContent) && !b.closest('#simRoot'));
   tab.click();
@@ -32,7 +40,7 @@ function openSim(d) {
   console.log('[初期表示と文言]');
   {
     const dom = load(); const d = dom.window.document;
-    ok('版表記 v6.2.5', d.querySelector('.brand').textContent.includes('v6.2.5') && d.title.includes('v6.2.5'));
+    ok('版表記 v6.3.0', d.querySelector('.brand').textContent.includes('v6.3.0') && d.title.includes('v6.3.0'));
     ok('初期の純資産 ¥12,900,000', d.getElementById('netWorth').textContent.includes('12,900,000'));
     const footer = d.querySelector('.footer-note').textContent;
     ok('免責（投資助言ではない／教育・動機づけ／保証しない）', footer.includes('投資助言ではなく') && footer.includes('教育・動機づけ') && footer.includes('保証しません'));
@@ -167,6 +175,61 @@ function openSim(d) {
     const dom = load(simSeed((sm) => { sm.deck[5] = -0.25; sm.lastReturn = -0.2; }));
     const stored = JSON.parse(dom.window.localStorage.getItem('assetIslandSave_v3'));
     ok('再読込後も暴落の山札と直近リターンが保持される', stored.sim.deck[5] === -0.25 && stored.sim.lastReturn === -0.2);
+  }
+
+  console.log('[v6.3.0 更新チェック]');
+  {
+    // 取得先URLとキャッシュ無効化の指定
+    let seenUrl = '', seenOpts = null;
+    const spy = (u, o) => { seenUrl = u; seenOpts = o; return versionRes('6.3.0')(u, o); };
+    loadWithFetch(spy); await sleep(120);
+    ok('version.json を no-store で取得する', seenUrl === 'https://poohredtem.github.io/asset-island/version.json' && seenOpts && seenOpts.cache === 'no-store');
+  }
+  {
+    const dom = loadWithFetch(versionRes('6.3.1')); const d = dom.window.document, $ = (id) => d.getElementById(id);
+    await sleep(120);
+    ok('新しいパッチ版 → バナーが出る', $('updateBanner').classList.contains('show'));
+    ok('バナーに版番号とバックアップの注意がある', $('updateBannerText').textContent.includes('v6.3.1') && $('updateBannerText').textContent.includes('データ保存'));
+    const a = $('updateBannerLink');
+    ok('バナーのリンク先は販売記事（別タブ・noopener）', a.getAttribute('href') === 'https://note.com/prime_rabbit105/n/nb863350abfa0' && a.getAttribute('target') === '_blank' && (a.getAttribute('rel') || '').includes('noopener'));
+    $('updateBannerClose').click();
+    ok('バナーは閉じられる', !$('updateBanner').classList.contains('show'));
+    $('updateCheckBtn').click(); await sleep(120);
+    ok('手動チェックで再表示される', $('updateBanner').classList.contains('show'));
+  }
+  {
+    const dom = loadWithFetch(versionRes('6.4.0')); const d = dom.window.document;
+    await sleep(120);
+    ok('新しいマイナー版 → バナーが出る', d.getElementById('updateBanner').classList.contains('show'));
+  }
+  {
+    const dom = loadWithFetch(versionRes('7.0.0')); const d = dom.window.document;
+    await sleep(120);
+    ok('新しいメジャー版 → バナーが出る', d.getElementById('updateBanner').classList.contains('show'));
+  }
+  {
+    const dom = loadWithFetch(versionRes('6.3.0')); const d = dom.window.document, $ = (id) => d.getElementById(id);
+    await sleep(120);
+    ok('同じ版 → バナーは出ない', !$('updateBanner').classList.contains('show'));
+    $('updateCheckBtn').click(); await sleep(120);
+    ok('手動チェック（最新）→ トーストで知らせる', $('toast').textContent.includes('最新版です（v6.3.0）') && !$('updateBanner').classList.contains('show'));
+  }
+  {
+    const dom = loadWithFetch(versionRes('6.2.5')); const d = dom.window.document;
+    await sleep(120);
+    ok('古い版 → バナーは出ない', !d.getElementById('updateBanner').classList.contains('show'));
+  }
+  {
+    const dom = loadWithFetch(() => Promise.reject(new Error('offline'))); const d = dom.window.document, $ = (id) => d.getElementById(id);
+    await sleep(120);
+    ok('取得失敗（自動）→ 静かに何も出ず、画面は通常表示', !$('updateBanner').classList.contains('show') && $('netWorth').textContent.includes('12,900,000'));
+    $('updateCheckBtn').click(); await sleep(120);
+    ok('手動チェック（失敗）→ トーストで知らせる', $('toast').textContent.includes('チェックできませんでした'));
+  }
+  {
+    const dom = loadWithFetch(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ nope: 1 }) })); const d = dom.window.document;
+    await sleep(120);
+    ok('壊れたJSON → バナーは出ない', !d.getElementById('updateBanner').classList.contains('show'));
   }
 
   console.log(`\n結果: ${pass} パス / ${fail} 失敗`);
