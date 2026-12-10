@@ -40,7 +40,7 @@ function openSim(d) {
   console.log('[初期表示と文言]');
   {
     const dom = load(); const d = dom.window.document;
-    ok('版表記 v6.3.1', d.querySelector('.brand').textContent.includes('v6.3.1') && d.title.includes('v6.3.1'));
+    ok('版表記 v6.4.0', d.querySelector('.brand').textContent.includes('v6.4.0') && d.title.includes('v6.4.0'));
     ok('初期の純資産 ¥12,900,000', d.getElementById('netWorth').textContent.includes('12,900,000'));
     const footer = d.querySelector('.footer-note').textContent;
     ok('免責（投資助言ではない／教育・動機づけ／保証しない）', footer.includes('投資助言ではなく') && footer.includes('教育・動機づけ') && footer.includes('保証しません'));
@@ -189,19 +189,19 @@ function openSim(d) {
     ok('効果値が既存カードの範囲内', deck.every((c) => inRange(c.grant, 0, 300000) && c.choices.every((e) => inRange(e.cash, -600000, 300000) && inRange(e.happy, -10, 10) && inRange(e.know, -10, 10) && inRange(e.living, -20000, 20000) && inRange(e.salary, -30000, 30000))));
   }
 
-  console.log('[v6.3.1 更新チェック]');
+  console.log('[v6.4.0 更新チェック]');
   {
     // 取得先URLとキャッシュ無効化の指定
     let seenUrl = '', seenOpts = null;
-    const spy = (u, o) => { seenUrl = u; seenOpts = o; return versionRes('6.3.1')(u, o); };
+    const spy = (u, o) => { seenUrl = u; seenOpts = o; return versionRes('6.4.0')(u, o); };
     loadWithFetch(spy); await sleep(120);
     ok('version.json を no-store で取得する', seenUrl === 'https://poohredtem.github.io/asset-island/version.json' && seenOpts && seenOpts.cache === 'no-store');
   }
   {
-    const dom = loadWithFetch(versionRes('6.3.2')); const d = dom.window.document, $ = (id) => d.getElementById(id);
+    const dom = loadWithFetch(versionRes('6.4.1')); const d = dom.window.document, $ = (id) => d.getElementById(id);
     await sleep(120);
     ok('新しいパッチ版 → バナーが出る', $('updateBanner').classList.contains('show'));
-    ok('バナーに版番号とバックアップの注意がある', $('updateBannerText').textContent.includes('v6.3.2') && $('updateBannerText').textContent.includes('データ保存'));
+    ok('バナーに版番号とバックアップの注意がある', $('updateBannerText').textContent.includes('v6.4.1') && $('updateBannerText').textContent.includes('データ保存'));
     const a = $('updateBannerLink');
     ok('バナーのリンク先は販売記事（別タブ・noopener）', a.getAttribute('href') === 'https://note.com/prime_rabbit105/n/nb863350abfa0' && a.getAttribute('target') === '_blank' && (a.getAttribute('rel') || '').includes('noopener'));
     $('updateBannerClose').click();
@@ -210,7 +210,7 @@ function openSim(d) {
     ok('手動チェックで再表示される', $('updateBanner').classList.contains('show'));
   }
   {
-    const dom = loadWithFetch(versionRes('6.4.0')); const d = dom.window.document;
+    const dom = loadWithFetch(versionRes('6.5.0')); const d = dom.window.document;
     await sleep(120);
     ok('新しいマイナー版 → バナーが出る', d.getElementById('updateBanner').classList.contains('show'));
   }
@@ -220,14 +220,14 @@ function openSim(d) {
     ok('新しいメジャー版 → バナーが出る', d.getElementById('updateBanner').classList.contains('show'));
   }
   {
-    const dom = loadWithFetch(versionRes('6.3.1')); const d = dom.window.document, $ = (id) => d.getElementById(id);
+    const dom = loadWithFetch(versionRes('6.4.0')); const d = dom.window.document, $ = (id) => d.getElementById(id);
     await sleep(120);
     ok('同じ版 → バナーは出ない', !$('updateBanner').classList.contains('show'));
     $('updateCheckBtn').click(); await sleep(120);
-    ok('手動チェック（最新）→ トーストで知らせる', $('toast').textContent.includes('最新版です（v6.3.1）') && !$('updateBanner').classList.contains('show'));
+    ok('手動チェック（最新）→ トーストで知らせる', $('toast').textContent.includes('最新版です（v6.4.0）') && !$('updateBanner').classList.contains('show'));
   }
   {
-    const dom = loadWithFetch(versionRes('6.3.0')); const d = dom.window.document;
+    const dom = loadWithFetch(versionRes('6.3.1')); const d = dom.window.document;
     await sleep(120);
     ok('古い版 → バナーは出ない', !d.getElementById('updateBanner').classList.contains('show'));
   }
@@ -242,6 +242,34 @@ function openSim(d) {
     const dom = loadWithFetch(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ nope: 1 }) })); const d = dom.window.document;
     await sleep(120);
     ok('壊れたJSON → バナーは出ない', !d.getElementById('updateBanner').classList.contains('show'));
+  }
+
+  console.log('[v6.4.0 結果カード]');
+  {
+    // simResultCardData は IIFE 内のため、ソースから取り出して検証する（出来事カードのテストと同じ方式）
+    const moneySrc = (html.match(/function money\(n\)\{[^\n]*\}/) || [''])[0];
+    const shortSrc = (html.match(/function shortMoney\(n\)\{[^\n]*\}/) || [''])[0];
+    const cardSrc = (html.match(/function simResultCardData[\s\S]*?\n\}/) || [''])[0];
+    const simResultCardData = eval('(() => {' + moneySrc + '\n' + shortSrc + '\n' + cardSrc + '\nreturn simResultCardData;})()');
+    const early = simResultCardData({ age: 57, endReason: 'early', yearsContributed: 32, crashesHeld: 4 }, 'コツコツ会社員', '🏝️ 自由な島主', 87980000, 68590000);
+    ok('早期卒業の住民行・最終資産・ゴースト差', early.residentLine === 'コツコツ会社員（25歳→57歳・早期卒業）' && early.totalText === '8798万円' && early.ghostLine === '積立しなかった自分との差 +1939万円' && early.ghostPositive === true);
+    ok('称号・統計行・フッター（販売記事URL）', early.title === '🏝️ 自由な島主' && early.statsLine === '積立を続けた年数 32年 ／ 暴落で売らなかった回数 4回' && early.footerUrl === 'note.com/prime_rabbit105/n/nb863350abfa0');
+    const normal = simResultCardData({ age: 60, endReason: 'age60', yearsContributed: 35, crashesHeld: 2 }, '浪費家', '🚶 旅の途中', 5000000, 8000000);
+    ok('60歳到達の住民行（早期卒業なし）・負の差', normal.residentLine === '浪費家（25歳→60歳）' && normal.ghostLine === '積立しなかった自分との差 -300万円' && normal.ghostPositive === false);
+    const zero = simResultCardData({ age: 60, endReason: 'age60', yearsContributed: 0, crashesHeld: 0 }, '浪費家', '🚶 旅の途中', 1000000, 1000000);
+    ok('差ゼロの表示', zero.ghostLine === '積立しなかった自分との差 ¥0' && zero.ghostPositive === true);
+    const uri = (html.match(/data:image\/webp;base64,[A-Za-z0-9+/=]+/) || [''])[0];
+    ok('ぼねくん画像は単一ファイル内蔵（データURI 60KB以下）', uri.length > 1000 && uri.length <= 60000);
+  }
+  {
+    const dom = load(simSeed((sm) => { sm.phase = 'ended'; sm.endReason = 'early'; sm.age = 57; sm.yearsContributed = 32; sm.crashesHeld = 4; sm.cash = 1000000; sm.invested = 86800000; sm.ghosts[0].cash = 500000; sm.ghosts[0].invested = 68090000; }));
+    const d = dom.window.document;
+    const root = openSim(d);
+    const btn = root.querySelector('[data-sim-action="saveCard"]');
+    ok('結果レポートに「結果カードを保存」ボタンがある', !!btn && btn.textContent.includes('結果カードを保存'));
+    btn.click();
+    await sleep(1600);
+    ok('canvas のない環境でも例外なくトーストで知らせる', d.getElementById('toast').textContent.includes('結果カードを作成できませんでした'));
   }
 
   console.log(`\n結果: ${pass} パス / ${fail} 失敗`);
