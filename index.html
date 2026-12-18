@@ -99,7 +99,8 @@
 .update-banner button{background:transparent;padding:6px 8px;font-size:16px;line-height:1;color:#5c4a12}
 
 /* ASSET ISLAND v6.5.0 ambient island life（常時アニメーション層） */
-.ambient-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.ambient-svg{position:absolute;top:0;left:0;width:100%;height:390px;pointer-events:none;z-index:1}
+@media(max-width:760px){.ambient-svg{height:310px}}
 .coin-rain{position:absolute;inset:0;pointer-events:none;z-index:3;overflow:hidden}
 .coin-rain span{position:absolute;top:-42px;line-height:1;animation:coinFall linear forwards;filter:drop-shadow(0 2px 3px #174c4a44)}
 @keyframes coinFall{0%{transform:translateY(0) rotate(0deg);opacity:0}8%{opacity:1}85%{opacity:1}100%{transform:translateY(472px) rotate(320deg);opacity:0}}
@@ -192,7 +193,7 @@
           <div class="field"><label for="fundInput">投資信託</label><div class="input-wrap"><input id="fundInput" type="number" min="0" step="10000" value="8000000" inputmode="numeric"><span>円</span></div></div>
           <div class="field"><label for="stockInput">個別株など</label><div class="input-wrap"><input id="stockInput" type="number" min="0" step="10000" value="4400000" inputmode="numeric"><span>円</span></div></div>
         </div>
-        <div class="hint">入力中に島のレベルと風景が自動で変わります。借入金がある場合は、資産から差し引いて入力してください。</div><div class="hint">配当コインと配当/月の目安は「個別株など × 設定した配当利回り」というゲーム内の仮定で計算します。投資信託は配当ゼロとして扱うため、実際の配当とは異なります。</div>
+        <div class="hint">入力中は資産スコアや進捗がプレビュー表示されます。島の風景・ステージ・建物解放は「この資産で島を更新」を押した時点で反映されます。借入金がある場合は、資産から差し引いて入力してください。</div><div class="hint">配当コインと配当/月の目安は「個別株など × 設定した配当利回り」というゲーム内の仮定で計算します。投資信託は配当ゼロとして扱うため、実際の配当とは異なります。</div>
         <div class="asset-total"><div><div class="subtle">純資産（ゲーム計算用）</div><strong id="formTotal">¥12,900,000</strong></div><span style="font-size:27px">✨</span></div>
         <div class="btn-row"><button class="primary" id="saveAssetsBtn">この資産で島を更新</button><button class="secondary" id="exampleBtn">入力例に戻す</button></div>
       </div>
@@ -310,7 +311,7 @@ let state=loadState();
 const INPUT_KEYS=['cash','funds','stocks','target','saving','rate','monthlyExpenses','sideIncome','dividendYield'];
 const pickInputs=s=>{const o={};INPUT_KEYS.forEach(k=>o[k]=s[k]);return o};
 let committed=pickInputs(state);
-function commitInputs(){committed=pickInputs(state);const s=stageFor(clampNum(committed.cash)+clampNum(committed.funds)+clampNum(committed.stocks),committed.target);if(!Number.isInteger(state.peakStage)||s>state.peakStage)state.peakStage=s}
+function commitInputs(){committed=pickInputs(state);const s=committedStage();if(!Number.isInteger(state.peakStage)||s>state.peakStage)state.peakStage=s}
 let toastTimer=null;
 const stages=[
  {ratio:0,name:'はじまりの入り江',short:'小さな入り江',emoji:'🌱',message:'小さな一歩が、島の未来をつくる。',color:'#c9efe6'},
@@ -322,7 +323,8 @@ const stages=[
 function stageMin(i){return Math.round(targetAmount()*stages[i].ratio)}
 function stageFor(nw,target){const t=Math.max(1000000,clampNum(target,1000000));let s=0;for(let i=0;i<stages.length;i++)if(nw>=Math.round(t*stages[i].ratio))s=i;return s}
 function derivePeakStage(src){const nw=clampNum(src.cash)+clampNum(src.funds)+clampNum(src.stocks);const histMax=sanitizeAssetHistory(src.assetHistory).reduce((m,x)=>Math.max(m,x.total),0);return stageFor(Math.max(nw,histMax),src.target)}
-function displayStage(){const p=Number.isInteger(state.peakStage)?Math.max(0,Math.min(4,state.peakStage)):0;return Math.max(currentStage(),p)}
+function committedStage(){return stageFor(clampNum(committed.cash)+clampNum(committed.funds)+clampNum(committed.stocks),committed.target)}
+function displayStage(){const p=Number.isInteger(state.peakStage)?Math.max(0,Math.min(4,state.peakStage)):0;return Math.max(committedStage(),p)}
 // v6.5.0 最高到達ステージの移行：旧セーブ（peakStageなし）は現在資産と資産履歴の最大から導出。
 // セーブが無い初回は入力例の金額で最高記録を作らないよう null のままにし、最初の確定（commitInputs）で決める。
 if(state.peakStage===undefined)state.peakStage=hadSave?derivePeakStage(state):null;
@@ -499,7 +501,7 @@ function showCelebration(title, message, emoji='🎉', fireEnding=false){
 function closeCelebration(){$('celebrationOverlay').classList.remove('open')}
 function checkProgressEffects(silent=false){
  if(silent)return;
- const s=currentStage(),nw=netWorth(),pct=Math.min(100,nw/targetAmount()*100),card=document.querySelector('.island-card');
+ const s=displayStage(),nw=netWorth(),pct=Math.min(100,nw/targetAmount()*100),card=document.querySelector('.island-card');
  if(s>lastCelebratedStage){
   const stage=stages[s];lastCelebratedStage=s;
   if(card){card.classList.remove('stage-up');void card.offsetWidth;card.classList.add('stage-up');setTimeout(()=>card.classList.remove('stage-up'),1100)}
@@ -654,7 +656,7 @@ function renderFinance(){
   $('collectDividendsBtn').disabled=Math.floor(state.coins)<1;
  }
 
- $('nextStageLabel').textContent=currentStage()===4?'最終ステージ到達':'次の島まで';const nextIdx=currentStage()+1;const nextMin=nextIdx<stages.length?stageMin(nextIdx):null;$('nextStageAmount').textContent=nextMin!==null?shortMoney(Math.max(0,nextMin-nw)):'MAX';const prev=stageMin(currentStage()),cap=nextMin!==null?nextMin:prev;const progress=nextMin!==null?Math.max(0,Math.min(100,(nw-prev)/(cap-prev)*100)):100;$('stageProgress').style.width=progress+'%';$('stageProgressText').textContent=nextMin!==null?`${shortMoney(prev)} → ${shortMoney(cap)} の ${Math.round(progress)}%`:'島は最高レベル！';if(displayStage()>currentStage())$('stageProgressText').textContent+='（島は最高到達の姿を維持中）';
+ $('nextStageLabel').textContent=currentStage()===4?'最終ステージ到達':'次の島まで';const nextIdx=currentStage()+1;const nextMin=nextIdx<stages.length?stageMin(nextIdx):null;$('nextStageAmount').textContent=nextMin!==null?shortMoney(Math.max(0,nextMin-nw)):'MAX';const prev=stageMin(currentStage()),cap=nextMin!==null?nextMin:prev;const progress=nextMin!==null?Math.max(0,Math.min(100,(nw-prev)/(cap-prev)*100)):100;$('stageProgress').style.width=progress+'%';$('stageProgressText').textContent=nextMin!==null?`${shortMoney(prev)} → ${shortMoney(cap)} の ${Math.round(progress)}%`:'島は最高レベル！';if(displayStage()>committedStage())$('stageProgressText').textContent+='（島は最高到達の姿を維持中）';
  $('dailyMessage').textContent=nw>=target?'🎉 FIRE目標に到達！新しいエリアが解放されたよ。次は「どんな自由な時間を過ごしたいか」を考えよう。':pct>=75?'ゴールが見えてきた。焦らず積み上げを続けよう。':pct>=35?'着実に前進中。今日の小さな選択が未来につながる。':'まずは続けられる仕組みづくり。島は少しずつ育つよ。';
  $('facilityGrowth').textContent=`🌿 Lv.${Math.min(12,Math.floor(clampNum(state.growthPoints)/10))}`;
  renderAreas();

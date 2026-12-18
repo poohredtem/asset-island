@@ -305,6 +305,31 @@ function openSim(d) {
     ok('初回は入力例のステージを引き継がない（STAGE 3）', $('stagePill').textContent.includes('STAGE 3'));
   }
 
+  console.log('[v6.5.0 プレビューでは島・建物解放が進まない]');
+  {
+    const seed = { cash: 1500000, funds: 9000000, stocks: 2500000, target: 45000000, saving: 120000, rate: 5, monthlyExpenses: 200000, sideIncome: 100000, dividendYield: 3.5, materials: 10, coins: 0, buildings: [], completed: [], visits: 1, welcomed: true, peakStage: 2, assetHistory: [] };
+    const dom = load(seed); const w = dom.window, d = w.document, $ = (id) => d.getElementById(id);
+    const stored = () => JSON.parse(w.localStorage.getItem('assetIslandSave_v3'));
+    const set = (id, v) => { const el = $(id); el.value = v; el.dispatchEvent(new w.Event('input', { bubbles: true })); };
+    const islandBefore = $('islandSvg').innerHTML;
+    const ambientBefore = $('ambientSvg').innerHTML;
+    set('cashInput', 50000000);
+    ok('プレビューで資産を増やしても島のステージ表示・景観は変わらない', $('stagePill').textContent.includes('STAGE 3') && $('islandSvg').innerHTML === islandBefore && $('ambientSvg').innerHTML === ambientBefore);
+    let solarBtn = d.querySelector('[data-build="solar"]');
+    const solarCard = solarBtn.closest('.building');
+    ok('プレビュー中は上位建物（ソーラー）が解放されない', solarCard.textContent.includes('🔒') && solarBtn.disabled);
+    const materialsBefore = stored().materials;
+    solarBtn.disabled = false;
+    solarBtn.click();
+    ok('プレビュー中に建設を試みても所有・素材消費は起きない', !stored().buildings.includes('solar') && stored().materials === materialsBefore);
+    set('cashInput', 1500000);
+    ok('プレビューを元に戻しても最高記録は変わらない', $('stagePill').textContent.includes('STAGE 3') && stored().peakStage === 2);
+    set('cashInput', 20000000);
+    $('saveAssetsBtn').click();
+    solarBtn = d.querySelector('[data-build="solar"]');
+    ok('確定保存後は島の景観・建物解放・最高記録が更新される', $('stagePill').textContent.includes('STAGE 4') && !solarBtn.closest('.building').textContent.includes('🔒') && !solarBtn.disabled && stored().peakStage === 3);
+  }
+
   console.log('[v6.5.0 インポートのpeakStage]');
   {
     const importSave = async (stateObj) => {
@@ -335,6 +360,7 @@ function openSim(d) {
     const el = $('cashInput'); el.value = 13100000; el.dispatchEvent(new w.Event('input', { bubbles: true }));
     ok('入力プレビューでアニメーション層は作り直されない', amb.innerHTML === before);
     ok('木の揺れが付いている', d.querySelectorAll('#islandSvg .tree-sway').length > 0);
+    ok('アニメーション層は島SVGと同じ高さで重なる', html.includes('.ambient-svg{position:absolute;top:0;left:0;width:100%;height:390px') && html.includes('@media(max-width:760px){.ambient-svg{height:310px}}'));
   }
 
   console.log('[v6.5.0 コイン雨]');
