@@ -40,7 +40,7 @@ function openSim(d) {
   console.log('[初期表示と文言]');
   {
     const dom = load(); const d = dom.window.document;
-    ok('版表記 v6.4.0', d.querySelector('.brand').textContent.includes('v6.4.0') && d.title.includes('v6.4.0'));
+    ok('版表記 v6.5.0', d.querySelector('.brand').textContent.includes('v6.5.0') && d.title.includes('v6.5.0'));
     ok('初期の純資産 ¥12,900,000', d.getElementById('netWorth').textContent.includes('12,900,000'));
     const footer = d.querySelector('.footer-note').textContent;
     ok('免責（投資助言ではない／教育・動機づけ／保証しない）', footer.includes('投資助言ではなく') && footer.includes('教育・動機づけ') && footer.includes('保証しません'));
@@ -193,15 +193,15 @@ function openSim(d) {
   {
     // 取得先URLとキャッシュ無効化の指定
     let seenUrl = '', seenOpts = null;
-    const spy = (u, o) => { seenUrl = u; seenOpts = o; return versionRes('6.4.0')(u, o); };
+    const spy = (u, o) => { seenUrl = u; seenOpts = o; return versionRes('6.5.0')(u, o); };
     loadWithFetch(spy); await sleep(120);
     ok('version.json を no-store で取得する', seenUrl === 'https://poohredtem.github.io/asset-island/version.json' && seenOpts && seenOpts.cache === 'no-store');
   }
   {
-    const dom = loadWithFetch(versionRes('6.4.1')); const d = dom.window.document, $ = (id) => d.getElementById(id);
+    const dom = loadWithFetch(versionRes('6.5.1')); const d = dom.window.document, $ = (id) => d.getElementById(id);
     await sleep(120);
     ok('新しいパッチ版 → バナーが出る', $('updateBanner').classList.contains('show'));
-    ok('バナーに版番号とバックアップの注意がある', $('updateBannerText').textContent.includes('v6.4.1') && $('updateBannerText').textContent.includes('データ保存'));
+    ok('バナーに版番号とバックアップの注意がある', $('updateBannerText').textContent.includes('v6.5.1') && $('updateBannerText').textContent.includes('データ保存'));
     const a = $('updateBannerLink');
     ok('バナーのリンク先は販売記事（別タブ・noopener）', a.getAttribute('href') === 'https://note.com/prime_rabbit105/n/nb863350abfa0' && a.getAttribute('target') === '_blank' && (a.getAttribute('rel') || '').includes('noopener'));
     $('updateBannerClose').click();
@@ -210,7 +210,7 @@ function openSim(d) {
     ok('手動チェックで再表示される', $('updateBanner').classList.contains('show'));
   }
   {
-    const dom = loadWithFetch(versionRes('6.5.0')); const d = dom.window.document;
+    const dom = loadWithFetch(versionRes('6.6.0')); const d = dom.window.document;
     await sleep(120);
     ok('新しいマイナー版 → バナーが出る', d.getElementById('updateBanner').classList.contains('show'));
   }
@@ -220,14 +220,14 @@ function openSim(d) {
     ok('新しいメジャー版 → バナーが出る', d.getElementById('updateBanner').classList.contains('show'));
   }
   {
-    const dom = loadWithFetch(versionRes('6.4.0')); const d = dom.window.document, $ = (id) => d.getElementById(id);
+    const dom = loadWithFetch(versionRes('6.5.0')); const d = dom.window.document, $ = (id) => d.getElementById(id);
     await sleep(120);
     ok('同じ版 → バナーは出ない', !$('updateBanner').classList.contains('show'));
     $('updateCheckBtn').click(); await sleep(120);
-    ok('手動チェック（最新）→ トーストで知らせる', $('toast').textContent.includes('最新版です（v6.4.0）') && !$('updateBanner').classList.contains('show'));
+    ok('手動チェック（最新）→ トーストで知らせる', $('toast').textContent.includes('最新版です（v6.5.0）') && !$('updateBanner').classList.contains('show'));
   }
   {
-    const dom = loadWithFetch(versionRes('6.3.1')); const d = dom.window.document;
+    const dom = loadWithFetch(versionRes('6.4.0')); const d = dom.window.document;
     await sleep(120);
     ok('古い版 → バナーは出ない', !d.getElementById('updateBanner').classList.contains('show'));
   }
@@ -270,6 +270,92 @@ function openSim(d) {
     btn.click();
     await sleep(1600);
     ok('canvas のない環境でも例外なくトーストで知らせる', d.getElementById('toast').textContent.includes('結果カードを作成できませんでした'));
+  }
+
+  console.log('[v6.5.0 最高到達ステージ]');
+  {
+    const seed = { cash: 100000, funds: 0, stocks: 0, target: 45000000, saving: 120000, rate: 5, monthlyExpenses: 200000, sideIncome: 100000, dividendYield: 3.5, materials: 5, coins: 0, buildings: [], completed: [], visits: 1, welcomed: true, assetHistory: [] };
+    const dom = load(seed); const w = dom.window, d = w.document, $ = (id) => d.getElementById(id);
+    const stored = () => JSON.parse(w.localStorage.getItem('assetIslandSave_v3'));
+    const set = (id, v) => { const el = $(id); el.value = v; el.dispatchEvent(new w.Event('input', { bubbles: true })); };
+    ok('移行直後は現在資産から導出（STAGE 1）', $('stagePill').textContent.includes('STAGE 1') && stored().peakStage === 0);
+    set('cashInput', 16000000);
+    ok('プレビューでは最高記録は上がらない', stored().peakStage === 0);
+    $('saveAssetsBtn').click();
+    ok('確定でステージ4到達・peakStage保存', $('stagePill').textContent.includes('STAGE 4') && stored().peakStage === 3);
+    set('cashInput', 2000000);
+    $('saveAssetsBtn').click();
+    ok('資産が下がっても島は最高ステージの姿を維持', $('stagePill').textContent.includes('STAGE 4'));
+    const solar = [...d.querySelectorAll('.building')].find((el) => el.textContent.includes('ソーラーファーム'));
+    ok('ステージ4建物（ソーラー）は解放されたまま', !!solar && !solar.textContent.includes('🔒'));
+    ok('進捗は現在ステージ基準＋維持の注記', Math.abs(parseFloat($('stageProgress').style.width) - 8.333) < 0.1 && $('stageProgressText').textContent.includes('最高到達の姿を維持中'));
+  }
+  {
+    // 旧セーブ移行：履歴の最大が現在より高ければそちらを最高記録にする
+    const seed = { cash: 2000000, funds: 0, stocks: 0, target: 45000000, materials: 5, coins: 0, buildings: [], completed: [], visits: 1, welcomed: true, assetHistory: [{ date: '2026-11-01', total: 16000000, cash: 16000000, funds: 0, stocks: 0 }] };
+    const dom = load(seed); const d = dom.window.document;
+    ok('旧セーブ移行：資産履歴の最大から最高ステージを導出', d.getElementById('stagePill').textContent.includes('STAGE 4'));
+  }
+  {
+    // 初回（セーブなし）は入力例で最高記録を作らない
+    const dom = load(); const w = dom.window, d = w.document, $ = (id) => d.getElementById(id);
+    const set = (id, v) => { const el = $(id); el.value = v; el.dispatchEvent(new w.Event('input', { bubbles: true })); };
+    set('cashInput', 1500000); set('fundInput', 9000000); set('stockInput', 2500000); set('targetInput', 45000000);
+    $('saveAssetsBtn').click();
+    ok('初回は入力例のステージを引き継がない（STAGE 3）', $('stagePill').textContent.includes('STAGE 3'));
+  }
+
+  console.log('[v6.5.0 インポートのpeakStage]');
+  {
+    const importSave = async (stateObj) => {
+      const dom = load(); const w = dom.window, d = w.document, $ = (id) => d.getElementById(id);
+      const f = new w.File([JSON.stringify({ app: 'Asset Island', state: stateObj })], 'save.json', { type: 'application/json' });
+      const input = $('importFile');
+      Object.defineProperty(input, 'files', { value: [f], configurable: true });
+      input.dispatchEvent(new w.Event('change', { bubbles: true }));
+      await sleep(400);
+      $('confirmImport').click();
+      return d;
+    };
+    const d1 = await importSave({ cash: 100000, funds: 0, stocks: 0, target: 45000000, peakStage: 99 });
+    ok('peakStage 99 は 4 に丸められる（STAGE 5表示）', d1.getElementById('stagePill').textContent.includes('STAGE 5'));
+    const d2 = await importSave({ cash: 2000000, funds: 0, stocks: 0, target: 45000000, peakStage: 'x', assetHistory: [{ date: '2026-11-01', total: 16000000, cash: 16000000, funds: 0, stocks: 0 }] });
+    ok('peakStage 不正値は履歴から導出（STAGE 4表示）', d2.getElementById('stagePill').textContent.includes('STAGE 4'));
+  }
+
+  console.log('[v6.5.0 常時アニメーション層]');
+  {
+    const seed = { cash: 13000000, funds: 0, stocks: 0, target: 45000000, materials: 5, coins: 0, buildings: ['hut'], completed: [], visits: 1, welcomed: true, assetHistory: [{ date: '2026-12-01', total: 13000000, cash: 13000000, funds: 0, stocks: 0 }] };
+    const dom = load(seed); const w = dom.window, d = w.document, $ = (id) => d.getElementById(id);
+    const amb = $('ambientSvg');
+    ok('アニメーション層が存在する', !!amb && amb.classList.contains('ambient-svg'));
+    ok('STAGE 3 では住民2人（うち1人はぼねくん）・船1隻', amb.querySelectorAll('.amb-villager').length === 2 && !!amb.querySelector('.amb-villager image') && amb.querySelectorAll('.amb-boat').length === 1);
+    ok('雲3つ・鳥2組・小屋の煙3つ', amb.querySelectorAll('.amb-cloud').length === 3 && amb.querySelectorAll('.amb-bird').length === 2 && amb.querySelectorAll('.amb-smoke').length === 3);
+    const before = amb.innerHTML;
+    const el = $('cashInput'); el.value = 13100000; el.dispatchEvent(new w.Event('input', { bubbles: true }));
+    ok('入力プレビューでアニメーション層は作り直されない', amb.innerHTML === before);
+    ok('木の揺れが付いている', d.querySelectorAll('#islandSvg .tree-sway').length > 0);
+  }
+
+  console.log('[v6.5.0 コイン雨]');
+  {
+    const seed = { cash: 1000000, funds: 0, stocks: 0, target: 45000000, materials: 5, coins: 0, buildings: [], completed: [], visits: 1, welcomed: true, assetHistory: [] };
+    const dom = load(seed); const w = dom.window, d = w.document, $ = (id) => d.getElementById(id);
+    const el = $('cashInput'); el.value = 1100000; el.dispatchEvent(new w.Event('input', { bubbles: true }));
+    ok('プレビューでは降らない', $('coinRain').children.length === 0);
+    $('saveAssetsBtn').click();
+    ok('確定保存で資産が増えるとコインが降る', $('coinRain').children.length === 16);
+  }
+  {
+    const seed = { cash: 1000000, funds: 0, stocks: 0, target: 45000000, materials: 5, coins: 0, buildings: [], completed: [], visits: 1, welcomed: true, assetHistory: [] };
+    const dom = load(seed); const w = dom.window, d = w.document, $ = (id) => d.getElementById(id);
+    const el = $('cashInput'); el.value = 900000; el.dispatchEvent(new w.Event('input', { bubbles: true }));
+    $('saveAssetsBtn').click();
+    ok('資産が減った保存では降らない', $('coinRain').children.length === 0);
+    w.matchMedia = () => ({ matches: true, media: '(prefers-reduced-motion: reduce)', addEventListener() {}, removeEventListener() {} });
+    el.value = 1200000; el.dispatchEvent(new w.Event('input', { bubbles: true }));
+    $('saveAssetsBtn').click();
+    ok('動きを減らす設定では降らない', $('coinRain').children.length === 0);
   }
 
   console.log(`\n結果: ${pass} パス / ${fail} 失敗`);
