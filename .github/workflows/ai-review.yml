@@ -1,8 +1,9 @@
 # AI PRレビュー（Asset Island 初回テスト用）
 #
 # 安全性の設計:
-# - pull_request_target を使うため、実行されるワークフロー定義は
-#   ベースブランチ（main）側のもので、PR側から書き換えられない。
+# - pull_request トリガー。公開リポジトリでは pull_request_target が
+#   デフォルト制限で実行できないため。フォークPRにはSecretsが渡らず、
+#   ジョブ条件でも所有者本人の同一リポジトリPRのみに限定する。
 # - PRのコードはチェックアウトしない・実行しない。差分テキストだけを
 #   gh pr diff で取得してAIに渡す。
 # - 同一リポジトリのPR、かつ作成者がリポジトリ所有者本人の場合のみ実行。
@@ -17,7 +18,7 @@
 name: AI Review
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
 permissions:
